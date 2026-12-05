@@ -31,6 +31,10 @@ To make a production build, run `npm run build`. Vite writes the finished site t
 6. In **Authentication → Providers → Email**, turn off public sign-ups. Create the owner's account yourself from **Authentication → Users** using an invitation or dashboard flow. Then find that user's UUID and run in SQL Editor: `insert into public.profiles (id, role) values ('USER_UUID_HERE', 'admin');`.
 7. Restart `npm run dev` after changing `.env`. Test an enquiry and administrator sign-in before sharing a demo.
 
+### Email alerts for new enquiries
+
+The `submit-enquiry` Edge Function can send a notification through Resend after it saves an enquiry. Add `RESEND_API_KEY` and `ENQUIRY_ALERT_TO` as Edge Function secrets in Supabase. Set `ENQUIRY_ALERT_TO` to the owner's alert inbox. The default sender is Resend's `onboarding@resend.dev`; to use a branded sender, verify a sending domain with Resend and set `ENQUIRY_ALERT_FROM` to an address on that domain. Email delivery is best-effort: a mail provider issue does not undo a saved enquiry. Keep these values in Supabase secrets, never in the website `.env` or GitHub.
+
 For production, configure the Edge Function's allowed site origin to the deployed domain, enable appropriate email verification and recovery settings, and never use an owner's personal account as a shared login.
 
 ## Hosting
