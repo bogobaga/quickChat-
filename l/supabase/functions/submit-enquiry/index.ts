@@ -74,9 +74,9 @@ Deno.serve(async (req) => {
     const { data: limitData, error: limitError } = await client.rpc('consume_enquiry_rate_limit', { p_ip_hash: ipHash });
     if (limitError) return json({ error: 'The enquiry service is temporarily unavailable.' }, 503);
     if (!limitData) return json({ error: 'Please wait a little before sending another request.' }, 429);
-    const { error } = await client.from('enquiries').insert({ name, email, phone, service, message });
+    const { data: enquiry, error } = await client.from('enquiries').insert({ name, email, phone, service, message, source: 'website' }).select('tracking_code').single();
     if (error) return json({ error: 'We could not save your request. Please try again.' }, 500);
     await sendEnquiryAlert({ name, email, phone, service, message });
-    return json({ ok: true });
+    return json({ ok: true, tracking_code: enquiry.tracking_code });
   } catch { return json({ error: 'Please check your details and try again.' }, 400); }
 });

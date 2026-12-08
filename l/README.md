@@ -16,7 +16,7 @@ The `/privacy` page is a UK-focused draft. It explicitly shows that the business
 ## Run the site on your computer
 
 1. Install Node.js (the current LTS version) from [nodejs.org](https://nodejs.org/).
-2. In this folder, run `npm install` and then `npm run dev`.
+2. In this folder, copy `.env.example` to `.env`, add your Supabase URL and public key, then run `npm install` and `npm run dev`.
 3. Open the local address Vite prints in your terminal.
 
 To make a production build, run `npm run build`. Vite writes the finished site to `dist/`.
@@ -24,9 +24,9 @@ To make a production build, run `npm run build`. Vite writes the finished site t
 ## Connect Supabase
 
 1. Create a project at [supabase.com](https://supabase.com/) and keep its database password private.
-2. In the Supabase dashboard, open **SQL Editor** and run `supabase/migrations/202612050001_initial.sql`, then `supabase/migrations/202612050002_hardening.sql`.
+2. In the Supabase dashboard, open **SQL Editor** and run `supabase/migrations/202612050001_initial.sql`, then `supabase/migrations/202612050002_hardening.sql` and `supabase/migrations/202612050003_whatsapp_tracking.sql`.
 3. In **Project Settings → API**, copy the Project URL and the publishable/anon key. Create a local `.env` file by copying `.env.example`, then fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. These are browser-visible values; database access is protected by the policies in the migration. Never add a service-role or secret key to this file or commit it.
-4. Deploy the Edge Function with the Supabase CLI: `supabase login`, `supabase link --project-ref YOUR_PROJECT_REF`, then `supabase functions deploy submit-enquiry --no-verify-jwt`.
+4. Deploy the Edge Functions with the Supabase CLI: `supabase login`, `supabase link --project-ref YOUR_PROJECT_REF`, then deploy `submit-enquiry`, `track-enquiry` and `whatsapp-webhook` with `--no-verify-jwt`.
 5. The function uses Supabase's server-only service-role key to sign the rate-limit IP hash; Supabase makes `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` available to Edge Functions. The function's local preview origin defaults to `http://127.0.0.1:5173`. Before deploying the site, set `SITE_ORIGIN` to its exact domain with `supabase secrets set SITE_ORIGIN="https://your-demo-domain.example"`. Never place the service-role key in the frontend or `.env` file.
 6. In **Authentication → Providers → Email**, turn off public sign-ups. Create the owner's account yourself from **Authentication → Users** using an invitation or dashboard flow. Then find that user's UUID and run in SQL Editor: `insert into public.profiles (id, role) values ('USER_UUID_HERE', 'admin');`.
 7. Restart `npm run dev` after changing `.env`. Test an enquiry and administrator sign-in before sharing a demo.
@@ -36,6 +36,14 @@ To make a production build, run `npm run build`. Vite writes the finished site t
 The `submit-enquiry` Edge Function can send a notification through Resend after it saves an enquiry. Add `RESEND_API_KEY` and `ENQUIRY_ALERT_TO` as Edge Function secrets in Supabase. Set `ENQUIRY_ALERT_TO` to the owner's alert inbox. The default sender is Resend's `onboarding@resend.dev`; to use a branded sender, verify a sending domain with Resend and set `ENQUIRY_ALERT_FROM` to an address on that domain. Email delivery is best-effort: a mail provider issue does not undo a saved enquiry. Keep these values in Supabase secrets, never in the website `.env` or GitHub.
 
 For production, configure the Edge Function's allowed site origin to the deployed domain, enable appropriate email verification and recovery settings, and never use an owner's personal account as a shared login.
+
+### WhatsApp intake and customer status
+
+The Meta WhatsApp Cloud API webhook saves inbound text messages to the admin enquiry list. Website enquiries receive a private tracking code, and WhatsApp messages receive the `/status` tracking link by automatic reply when outbound credentials are set. Apply the new tracking migration before deploying these functions.
+
+Set the Meta webhook callback to `https://YOUR_PROJECT_REF.supabase.co/functions/v1/whatsapp-webhook`, subscribe to `messages`, and set the same random verification string as `WHATSAPP_VERIFY_TOKEN` in Supabase Function secrets. Also set `WHATSAPP_APP_SECRET` to validate signed webhook posts. For automatic replies, set `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `SITE_ORIGIN` to the deployed website origin. Set `SITE_BASE_PATH` to `/quickChat-` for this GitHub Pages project URL, or leave it empty for a root-domain deployment. The Graph API version defaults to `v27.0`; override it with `WHATSAPP_GRAPH_API_VERSION`. Keep these values in Supabase secrets. Set the GitHub repository variable `VITE_WHATSAPP_NUMBER` to the business number in international digits without `+` to show the contact-page WhatsApp link. This number is public.
+
+The tracking endpoint returns only status, service and date for a valid private tracking code. Admins change a request to `contacted` or `completed`; customers can reload `/status` to see the update.
 
 ## Hosting
 
